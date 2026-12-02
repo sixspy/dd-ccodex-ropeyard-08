@@ -1,3 +1,5 @@
+const PROOF_QUALIFIED_GRADES = ["特级", "一级", "合格"];
+
 const ViewProofDesk = {
   emits: ["msg"],
   data() {
@@ -11,6 +13,10 @@ const ViewProofDesk = {
     await this.reload();
   },
   methods: {
+    gradeTagClass(grade) {
+      // ropeyard-08：与后端 is_shippable_grade 同口径；等外/不合格/未知一律 bad
+      return PROOF_QUALIFIED_GRADES.indexOf(grade) >= 0 ? "ok" : "bad";
+    },
     async reload() {
       try {
         this.desk = (await RopeApi.proofDesk()).data;
@@ -48,7 +54,7 @@ const ViewProofDesk = {
   <div>
     <div class="panel">
       <h2>破断检台</h2>
-      <p style="color:#9aadc2">正式路径须机次已结批；影子路径可先落草案，升正时再校验结批。</p>
+      <p style="color:#9aadc2">正式路径须机次已结批；影子路径可先落草案，升正时再校验结批。破断检判「等外」与不合格同属拒发等级，禁止进入裁切发运。</p>
       <div class="row">
         <label>检定号<input v-model="form.test_code"/></label>
         <label>卷盘
@@ -73,7 +79,7 @@ const ViewProofDesk = {
           <tr v-for="t in desk.formal" :key="t.id">
             <td>{{ t.test_code }}</td><td>{{ t.reel_id }}</td><td>{{ t.break_kn }}</td>
             <td>{{ t.elongation_pct }}</td>
-            <td><span class="tag" :class="t.grade==='不合格'?'bad':'ok'">{{ t.grade }}</span></td>
+            <td><span class="tag" :class="gradeTagClass(t.grade)">{{ t.grade }}</span><span v-if="!['特级','一级','合格'].includes(t.grade)" class="tag bad" style="margin-left:6px">等外/不合格·禁发</span></td>
           </tr>
         </tbody>
       </table>

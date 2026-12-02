@@ -12,7 +12,17 @@ from backend.rules import (
     assert_reel_belongs_run,
     assert_run_closed_for_proof,
     grade_from_break,
+    is_shippable_grade,
 )
+
+
+def reel_status_for_grade(grade: str | None) -> str:
+    """检定等级 → 卷盘台账状态（等外单列，不得混入已检合格）。"""
+    if is_shippable_grade(grade):
+        return "已检合格"
+    if str(grade or "").strip() == "等外":
+        return "已检等外"
+    return "已检不合格"
 
 
 def _now() -> str:
@@ -78,7 +88,7 @@ def create_formal(
                 actor,
             ),
         )
-        status = "已检合格" if grade != "不合格" else "已检不合格"
+        status = reel_status_for_grade(grade)
         conn.execute("UPDATE reels SET status=? WHERE id=?", (status, reel_id))
         tid = conn.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
         audit_svc.write(
@@ -152,7 +162,7 @@ def promote_shadow(conn: sqlite3.Connection, test_id: int, actor: str) -> dict:
             "UPDATE proof_tests SET is_shadow=0, status=? WHERE id=?",
             ("正式", test_id),
         )
-        status = "已检合格" if test["grade"] != "不合格" else "已检不合格"
+        status = reel_status_for_grade(test["grade"])
         conn.execute("UPDATE reels SET status=? WHERE id=?", (status, test["reel_id"]))
         audit_svc.write(conn, actor, "proof_promote", test["test_code"], f"grade={test['grade']}")
     finally:
@@ -165,5 +175,9 @@ def desk(conn: sqlite3.Connection) -> dict[str, Any]:
     return {
         "formal": [t for t in tests if not int(t["is_shadow"])],
         "shadow": [t for t in tests if int(t["is_shadow"])],
-        "fail_count": sum(1 for t in tests if t["grade"] == "不合格" and not int(t["is_shadow"])),
+        "fail_count": sum(
+            1
+            for t in tests
+            if not is_shippable_grade(t["grade"]) and not int(t["is_shadow"])
+        ),
     }

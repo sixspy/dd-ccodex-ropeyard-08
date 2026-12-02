@@ -125,7 +125,7 @@ def reference_pack() -> dict[str, Any]:
 
 
 def explain_grade(break_kn: float, elongation_pct: float) -> dict[str, Any]:
-    from backend.rules import grade_from_break
+    from backend.rules import grade_from_break, is_shippable_grade
 
     g = grade_from_break(break_kn, elongation_pct)
     lo, hi = elongation_band(g)
@@ -134,5 +134,6 @@ def explain_grade(break_kn: float, elongation_pct: float) -> dict[str, Any]:
         "break_kn": break_kn,
         "elongation_pct": elongation_pct,
         "elongation_band": [lo, hi],
-        "pass_ship": g != "不合格",
+        # ropeyard-08：可发口径与裁切闸共用白名单，等外/不合格一律 False
+        "pass_ship": is_shippable_grade(g),
     }

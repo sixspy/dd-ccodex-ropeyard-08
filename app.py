@@ -28,7 +28,7 @@ from backend import (
     twist_svc,
     yarn_svc,
 )
-from backend.db import bootstrap
+from backend.db import bootstrap, connect as db_connect, db_path
 from backend.rules import RuleError
 
 ROOT = Path(__file__).resolve().parent
@@ -495,16 +495,22 @@ def api_cut_create(
     x_token: str | None = Header(None),
 ):
     u = _user(authorization, x_token, write=True)
-    if body.mode == "shadow":
-        item = cutship_svc.create_shadow(
-            conn(), body.order_code, body.reel_id, body.cut_m, body.dest, u["username"], body.note
-        )
-    else:
-        item = cutship_svc.create_formal(
-            conn(), body.order_code, body.reel_id, body.cut_m, body.dest, u["username"], body.note
-        )
-    conn().commit()
-    return {"ok": True, "item": item}
+    # ropeyard-08：发运写路径使用每请求独立连接，使「等级发运互斥」令牌在
+    # 并发双请求（多线程/多连接）下由 SQLite UNIQUE 键真实仲裁，而非共享连接。
+    c = db_connect(db_path())
+    try:
+        if body.mode == "shadow":
+            item = cutship_svc.create_shadow(
+                c, body.order_code, body.reel_id, body.cut_m, body.dest, u["username"], body.note
+            )
+        else:
+            item = cutship_svc.create_formal(
+                c, body.order_code, body.reel_id, body.cut_m, body.dest, u["username"], body.note
+            )
+        c.commit()
+        return {"ok": True, "item": item}
+    finally:
+        c.close()
 
 
 @app.post("/api/cut/orders/{order_id}/promote")

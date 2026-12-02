@@ -14,12 +14,29 @@ GRADE_BANDS = (
     ("合格", 32.0, 16.0),
 )
 
+# ropeyard-08：可发运等级白名单。破断检等级词表中「等外」是现场正式判定的
+# 拒发等级（与「不合格」同义禁用），任何不在白名单内的等级一律 fail-closed。
+SHIPPABLE_GRADES: tuple[str, ...] = ("特级", "一级", "合格")
+REJECT_GRADES: tuple[str, ...] = ("等外", "不合格")
+
 
 def grade_from_break(break_kn: float, elongation_pct: float) -> str:
     for name, min_kn, max_el in GRADE_BANDS:
         if break_kn >= min_kn and elongation_pct <= max_el:
             return name
     return "不合格"
+
+
+def is_shippable_grade(grade: str | None) -> bool:
+    """等级是否允许落正式发运。白名单口径，拒绝等外/不合格/未知/空值。"""
+    if grade is None:
+        return False
+    return str(grade).strip() in SHIPPABLE_GRADES
+
+
+def reject_grade_label(grade: str | None) -> str:
+    label = str(grade).strip() if grade is not None and str(grade).strip() else "无等级"
+    return label
 
 
 def assert_lot_locked_for_run(lot: dict[str, Any] | None) -> None:
@@ -66,9 +83,12 @@ def assert_cut_within_residual(reel: dict[str, Any] | None, cut_m: float) -> Non
         raise RuleError("裁切长度超过卷盘余长")
 
 
-def assert_proof_grade_ok(grade: str) -> None:
-    if grade == "不合格":
-        raise RuleError("不合格卷盘禁止进入裁切发运")
+def assert_proof_grade_ok(grade: str | None) -> None:
+    # ropeyard-08 甲路径等级闸：等外与不合格同属拒发，未知等级 fail-closed。
+    if not is_shippable_grade(grade):
+        raise RuleError(
+            f"破断检等级为「{reject_grade_label(grade)}」，等外/不合格卷盘禁止落正式发运单"
+        )
 
 
 def tpi_deviation(target: float, value: float) -> float:
@@ -118,7 +138,7 @@ PROOF_HINTS = [
     "破断检夹具钳口间距按直径八倍取值。",
     "伸长率按标距段相对伸长计，不作全长估算。",
     "同卷盘二十四小时内正式检定至多一笔。",
-    "不合格卷盘可开复检但不得进入裁切发运。",
+    "等外/不合格卷盘可开复检但不得进入裁切发运；等外检禁落正式发运单。",
 ]
 
 
@@ -126,7 +146,7 @@ def handbook_sections() -> list[dict[str, str]]:
     return [
         {"title": "配组锁定", "body": "锁定后禁止改纤维与纤度；未锁定禁止开机次。"},
         {"title": "机次结批", "body": "结批后捻度读数只读；正式破断检必须引用结批机次。"},
-        {"title": "破断分级", "body": "特级/一级/合格按破断力与伸长率双门槛；不合格禁裁切。"},
+        {"title": "破断分级", "body": "特级/一级/合格按破断力与伸长率双门槛可发；等外/不合格禁裁切发运，等级栏与发运成功灯不得同屏误亮。"},
         {"title": "裁切扣减", "body": "裁切长度不得超过余长；正式单立即扣减，影子单升正时扣减。"},
         {"title": "空桩桥", "body": "扭矩仪与线密度仪未接通时，禁止用上次缓存冒充本机次实测。"},
         {"title": "线架货位", "body": "卷盘入架占用容量；发运清空后释放占用。"},

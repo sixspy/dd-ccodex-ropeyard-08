@@ -1,0 +1,50 @@
+{
+  "gun": "ropeyard-08",
+  "题号": "ropeyard-08",
+  "fixture_name": "等外检却正式发运",
+  "title": "破断检判定等外，裁切台仍落正式发运单（事故复现夹具）",
+  "note": "在母仓种子库上构造：已结批机次 RUN-2401 下属卷盘 REEL-2401-B 出具一笔 grade=等外 的正式破断检；随后裁切台对该卷盘发起正式发运。修复前等级闸只认『不合格』，等外被误放，formal 发运行抬升。",
+  "base_seed": "fixtures/seed.json",
+  "scenario_reel": {
+    "reel_id": 2,
+    "reel_code": "REEL-2401-B",
+    "run_id": 1,
+    "run_code": "RUN-2401",
+    "residual_m_before": 200.0,
+    "rack_bay": "A-01"
+  },
+  "reject_proof": {
+    "test_code": "PRF-F08-DENGWAI",
+    "reel_id": 2,
+    "run_id": 1,
+    "break_kn": 21.5,
+    "elongation_pct": 19.8,
+    "grade": "等外",
+    "status": "正式",
+    "is_shadow": 0,
+    "operator": "proof-desk"
+  },
+  "reel_status_after_verdict": "已检等外",
+  "ship_attempt": {
+    "order_code": "CUT-F08-DW-01",
+    "reel_id": 2,
+    "cut_m": 50.0,
+    "dest": "码头发运仓",
+    "actor": "foreman",
+    "mode": "formal"
+  },
+  "race_attempts": [
+    {"order_code": "CUT-F08-RACE-A", "actor": "foreman"},
+    {"order_code": "CUT-F08-RACE-B", "actor": "twister"}
+  ],
+  "expect_after_fix": {
+    "formal_cut_rows_for_reel_2": 0,
+    "formal_cut_total_delta": 0,
+    "reel_2_residual_m": 200.0,
+    "reel_2_grade": "等外",
+    "http_status": 400,
+    "mutex_key": "等级发运互斥",
+    "loser_trace_action": "grade_ship_contention",
+    "reject_trace_action": "cut_reject_grade"
+  }
+}

@@ -23,6 +23,9 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(str(p), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # ropeyard-08 并发双发：写锁冲突时等待而不是立即 SQLITE_BUSY，
+    # 配合「等级发运互斥」令牌保证落败方走争用痕而非双写。
+    conn.execute("PRAGMA busy_timeout = 8000")
     return conn
 
 
